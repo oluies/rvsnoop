@@ -40,8 +40,8 @@ decoupling — everything the stories build on. Plus the db4o-on-17 go/no-go.
 **⚠️ CRITICAL**: No user story can complete until T003–T006 exist; T007 gates US3's approach.
 
 - [ ] T003 Define the `ProjectStore` port in src/main/org/rvsnoop/ProjectStore.java (open/create/close; saveConnection/deleteConnection; saveRecordType/deleteRecordType; appendRecord; connections(); recordTypes(); records(window/filter)) per contracts/project-store-contract.md C1 (FR-001)
-- [ ] T004 Implement `NeutralMessage` in src/main/org/rvsnoop/message/NeutralMessage.java — a portable, self-describing serialization of a message field tree — plus TibrvMsg→NeutralMessage conversion (FR-006, CONTRACT-MSG-1)
-- [ ] T005 Decouple src/main/rvsnoop/Record.java persisted/display path from com.tibco.tibrv.TibrvMsg: derive subject/tracking/detail/filter data from NeutralMessage, keeping TibrvMsg only for live capture/republish (research R2)
+- [ ] T004 Depend on feature 004's `NeutralMessage`/`NeutralField` (org.rvsnoop.message) and `TibrvMessageCodec` — do NOT define them here; if 004 has not landed, coordinate so the model is authored once in 004 (FR-006, CONTRACT-MSG-1; spec Assumptions "owned by 004")
+- [ ] T005 Rely on feature 004's `Record`↔`TibrvMsg` decoupling (Record derives subject/tracking/detail/filter from `NeutralMessage`); 002 consumes it rather than performing its own decoupling (research R2; owned by 004)
 - [ ] T006 Implement DuckDbProjectStore open/create + schema initialisation (project_meta, connections, record_types, records + indexes) and close() in src/main/org/rvsnoop/store/DuckDbProjectStore.java, per data-model.md
 - [ ] T007 db4o-on-Java-17 go/no-go spike: open an old db4o project read-only on JDK 17 (with --add-opens if needed) and record the outcome in research.md — decides in-app import (US3) vs the standalone-converter fallback (research R6, CONTRACT-IMPORT-4)
 

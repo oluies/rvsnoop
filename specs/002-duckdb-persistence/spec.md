@@ -207,6 +207,14 @@ unimportable file fails with a clear message and no data loss.
   dependency, building on the Java 17 toolchain, and the db4o-on-Java-17 import question all assume
   001's Gradle build is real and authoritative. Until then, 002's dependency wiring cannot be
   verified.
+- **Neutral message model is owned by feature 004 (Transport-Agnostic Core), not by 002.** There is
+  exactly ONE transport-neutral, library-independent message model (`NeutralMessage`) in the
+  codebase; it is a core-domain type, and feature 004 defines it (along with the `Record`
+  decoupling from `TibrvMsg`). **002 consumes** that model — it serialises/restores it to/from
+  DuckDB — rather than defining its own. Consequently **004 should land before 002**, and 002
+  depends on 004 in addition to 001. If, for scheduling reasons, 002 must proceed first, it would
+  define a minimal provisional `NeutralMessage` that 004 later adopts as the canonical one — but the
+  preferred order is 004 → 002 to avoid two divergent implementations.
 - It **supersedes keeping db4o** on the dependency roadmap: removing db4o eliminates the abandoned,
   GPL/commercial-licensed, Java-17-incompatible dependency in one move.
 - The record table's **display semantics are preserved** — the same columns, filtering, and search

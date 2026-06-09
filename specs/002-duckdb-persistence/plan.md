@@ -85,13 +85,14 @@ src/main/org/rvsnoop/ProjectStore.java            # the persistence port (interf
 src/main/org/rvsnoop/store/DuckDbProjectStore.java # DuckDB-backed implementation + schema
 src/main/org/rvsnoop/store/DuckDbRecordLedger.java # query-backed RecordLedger (lazy/paged)
 src/main/org/rvsnoop/store/Db4oImporter.java       # isolated read-only legacy import
-src/main/org/rvsnoop/message/NeutralMessage.java   # TIBCO-library-independent message form
+# NeutralMessage / NeutralField (org.rvsnoop.message) are OWNED BY feature 004 and consumed here;
+# 002 does not define them (see "Neutral message model is owned by 004" in spec Assumptions)
 src/test/org/rvsnoop/store/DuckDbProjectStoreTest.java
 src/test/org/rvsnoop/store/Db4oImporterTest.java
 
 # Modified
 src/main/org/rvsnoop/ProjectService.java   # depend on ProjectStore (not Db4oEmbedded); wire import
-src/main/rvsnoop/Record.java               # decouple from TibrvMsg for persisted/display path
+src/main/rvsnoop/Record.java               # Record/TibrvMsg decoupling is DONE IN 004; 002 relies on it
 src/main/org/rvsnoop/RecordLedger.java     # accommodate a query-backed implementation
 src/main/org/rvsnoop/FilteredLedgerView.java + matchers/  # push filter/search toward the store
 gradle/libs.versions.toml + build.gradle.kts (feature 001)  # add duckdb_jdbc; db4o import-only
@@ -100,10 +101,11 @@ gradle/libs.versions.toml + build.gradle.kts (feature 001)  # add duckdb_jdbc; d
 **Structure Decision**: Introduce a `ProjectStore` port (Principle II style) with a
 `DuckDbProjectStore` implementation owning the schema; `ProjectService` depends on the port (Guice
 binding) instead of `Db4oEmbedded`. Records are exposed through a query-backed `RecordLedger` so the
-existing Glazed Lists table can scroll/filter without holding the whole trace. A `NeutralMessage`
-representation carries message content independent of `TibrvMsg` for storage, display, and tests;
-the proprietary library is needed only for live capture and (optional) republish, and for the
-isolated `Db4oImporter`.
+existing Glazed Lists table can scroll/filter without holding the whole trace. Message content is
+carried by the `NeutralMessage` model **defined by feature 004** (the transport-agnostic core);
+002 **consumes** it for storage, display, and tests rather than defining its own — so **004 lands
+before 002**. The proprietary library is needed only for live capture and for the isolated
+`Db4oImporter`.
 
 ## Complexity Tracking
 
@@ -111,7 +113,7 @@ isolated `Db4oImporter`.
 
 | Item | Why it arises | Handling / alternative rejected |
 |------|---------------|---------------------------------|
-| **`Record` ↔ `TibrvMsg` coupling** | `Record` holds a live `TibrvMsg`; subject/tracking/detail come from it. "Library-independent reading" (FR-006) means a saved record must render/filter without the TIBCO lib. | Phase 0 designs a `NeutralMessage` (portable field tree; no raw TIBCO bytes stored — republish out of scope). Record's persisted/display path uses it; the live `TibrvMsg` is kept only for live capture. Alternative (store raw TIBCO bytes only) rejected — it re-couples reading to the proprietary lib. |
+| **`Record` ↔ `TibrvMsg` coupling (owned by 004)** | `Record` holds a live `TibrvMsg`; subject/tracking/detail come from it. "Library-independent reading" (FR-006) means a saved record must render/filter without the TIBCO lib. | The `NeutralMessage` model and the `Record` decoupling are **defined once in feature 004** (the transport-agnostic core); 002 **consumes** them. So 004 sequences before 002. If 002 must go first, it defines a minimal provisional `NeutralMessage` that 004 later adopts — but that risks two divergent implementations and is the rejected fallback. |
 | **Lazy ledger vs in-memory Glazed Lists + `Matcher<Record>`** | The whole view/filter/search stack assumes an in-memory `EventList<Record>`; SC-004 (1M) forbids loading it all. | Phase 0 chooses the query-backed `RecordLedger` strategy (DuckDB-backed paging list vs translating matchers to SQL). Biggest effort; the MVP (US1) may load-all for small projects, with the lazy path delivering US2. |
 | **db4o import must run on Java 17** | In-app import (clarification) needs db4o to read old files **on JDK 17** — the incompatibility that motivated this feature. | Phase 0 / early implementation validates db4o read-only under 17 (with `--add-opens` if needed). If it cannot run, fall back to a separate converter on an older runtime (spec Out-of-Scope fallback). Validate before building UI around import. |
 | **DuckDB high-volume insert + native libs** | Per-message `INSERT` at trace volume is slow; native lib bundling/cross-platform. | Phase 0 picks the bulk-ingest approach (DuckDB Appender / batched inserts) and confirms the driver's bundled-native coverage for target platforms. |

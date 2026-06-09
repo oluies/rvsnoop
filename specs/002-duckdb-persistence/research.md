@@ -24,9 +24,11 @@ a real build environment (no network/Gradle/DuckDB/TIBCO jars were available whe
 - **Problem**: `rvsnoop.Record` wraps a live `com.tibco.tibrv.TibrvMsg`; subject, tracking id, and
   the detail view derive from it. Reconstructing a `TibrvMsg` from bytes needs `Tibrv.open()` (the
   proprietary lib). The clarification requires reading a saved project **without** that lib.
-- **Decision**: Define a `NeutralMessage` — a portable, self-describing representation of the
-  message field tree (name/type/value, nested submessages) produced **once at capture time** by
-  walking the `TibrvMsg`. Persist: (a) extracted columns (subject, timestamp, type, connection id,
+- **Decision**: Use the `NeutralMessage` — a portable, self-describing representation of the
+  message field tree (name/type/value, nested submessages) — that is **defined by feature 004**
+  (the transport-agnostic core), produced **once at capture time** by walking the `TibrvMsg`. 002
+  does not define it; it **consumes and persists** it (so 004 sequences before 002). Persist: (a)
+  extracted columns (subject, timestamp, type, connection id,
   sequence, size) for querying; and (b) the serialized `NeutralMessage` as the single authoritative
   lossless content. The original `TibrvMsg.getAsBytes()` blob is **not** stored in this feature —
   byte-exact republish is out of scope (FR-006), keeping per-record storage single-copy for SC-004.

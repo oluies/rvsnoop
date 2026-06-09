@@ -30,10 +30,12 @@ are confirmed during implementation.
   subjects, timestamp, type, size, tracking id, and the message content. Content stored as a
   **NeutralMessage** (library-independent) — see below (FR-004, FR-006).
 
-### NeutralMessage
+### NeutralMessage (defined by feature 004; consumed here)
 - A portable, self-describing serialization of a message's field tree (name/type/value, nested
-  submessages), produced from `TibrvMsg` at capture time. Enables reading/display/filter without
-  the proprietary TIBCO libraries and underpins broker-free tests (FR-006, FR-013). It is the
+  submessages), produced from `TibrvMsg` at capture time. **Owned by feature 004** (the
+  transport-agnostic core); 002 consumes/persists it, it does not define it. Enables
+  reading/display/filter without the proprietary TIBCO libraries and underpins broker-free tests
+  (FR-006, FR-013). It is the
   **single, authoritative** lossless content (field-tree level). Storing the original TIBCO wire
   bytes for byte-exact republish is **out of scope** for this feature (FR-006) — see the `records`
   table note on the reserved `raw_message` column.
