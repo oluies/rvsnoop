@@ -18,6 +18,14 @@ The consequential decisions that an interactive session would normally resolve a
 informed defaults in **Assumptions**, with the most impactful ones flagged with a leading
 "[CLARIFY]" for maintainer confirmation during planning. No `[NEEDS CLARIFICATION]` markers remain.
 
+### Session 2026-06-10
+
+- Q: Logging target for EOL/CVE log4j 1.2.x? → A: **reload4j** drop-in (patched, CVE-fixed, API-identical; existing log4j config and call sites unchanged).
+- Q: Which Guice line for Java 17? → A: **Guice 7.x on `jakarta.inject`** — migrate every `@Inject`/`@Provides`/binding annotation from `javax.inject` to `jakarta.inject`.
+- Q: JUnit in-place bump vs migrate? → A: **Migrate to JUnit 5 (Jupiter)**, running existing JUnit 4 tests via the **Vintage** engine, with `useJUnitPlatform()` build wiring.
+- Q: How far to upgrade Guava and Glazed Lists? → A: **To current** (Guava 33.x; Glazed Lists current at the `com.glazedlists` coordinate), absorbing the API/coordinate migration.
+- Q: Abandoned BSAF + beansbinding on Java 17? → A: **Replace/retire them now** — migrate their roles (Swing application framework: lifecycle, `@Action`, `ApplicationContext`/`ResourceMap`; and JSR-295 data binding) off BSAF/beansbinding into maintained code, removing both dependencies.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Run on Java 17 with a supported dependency injection container (Priority: P1) 🎯 MVP
@@ -169,20 +177,21 @@ request as in feature 001.
 
 ### Functional Requirements
 
-- **FR-001**: Every in-scope open-source dependency (the logging library, Guava, Guice, beansbinding,
-  BSAF, Glazed Lists, jgoodies-forms, commons-cli, XOM, and the test framework) MUST be upgraded
-  from its current 2007–2011-era version to a currently maintained release, or — where no suitable
-  maintained release exists — MUST reach a documented, justified decision (pin-latest-viable,
-  replace, or vendor-patched).
-- **FR-002**: The dependency injection container MUST be upgraded to a release that runs correctly
-  on the Java 17 toolchain from feature 001, with the application's object graph constructed at
-  runtime without reflection/bytecode-generation failures.
+- **FR-001**: Every in-scope open-source dependency MUST be brought current: the logging library
+  (→ reload4j), Guava, Guice (→ 7.x/jakarta), Glazed Lists, jgoodies-forms, commons-cli, XOM, and
+  the test framework (→ JUnit 5) MUST be upgraded to a currently maintained release; **BSAF and
+  beansbinding MUST be removed entirely** and their roles migrated into maintained code (see FR-007
+  and Assumptions). Each target MUST be a documented, justified decision.
+- **FR-002**: The dependency injection container MUST be upgraded to **Guice 7.x** (running
+  correctly on the Java 17 toolchain from feature 001, object graph constructed at runtime without
+  reflection/bytecode-generation failures), and **all `javax.inject` annotations MUST be migrated to
+  `jakarta.inject`** across the codebase as part of this upgrade.
 - **FR-003**: The application MUST launch and complete its basic startup workflow (main window
   opens, menus and dialogs respond) on Java 17 with no runtime errors attributable to an outdated
   library.
-- **FR-004**: The end-of-life, CVE-affected logging library (log4j 1.2.x) MUST be removed from the
-  dependency tree and replaced with a currently maintained logging library that has no known
-  unresolved high/critical vulnerabilities at selection time.
+- **FR-004**: The end-of-life, CVE-affected `log4j:log4j 1.2.x` artifact MUST be removed from the
+  dependency tree and replaced with **reload4j** (`ch.qos.reload4j`) — an API-identical, maintained,
+  CVE-fixed drop-in with no known unresolved high/critical vulnerabilities at selection time.
 - **FR-005**: The application's logging behaviour MUST be preserved or cleanly migrated — log
   messages continue to be emitted at the expected levels to the expected destinations, and operator
   control over log configuration (levels, targets) is retained.
@@ -190,16 +199,20 @@ request as in feature 001.
   continue to be captured after the logging upgrade (via an appropriate bridge/adapter), with no
   silent loss of log messages.
 - **FR-007**: Where an upgraded library changes its public API, the affected RvSnoop call sites MUST
-  be migrated to the new API while preserving existing user-visible behaviour.
+  be migrated to the new API while preserving existing user-visible behaviour. This explicitly
+  includes **retiring BSAF and beansbinding**: the application lifecycle, `@Action` framework,
+  `ApplicationContext`/`ResourceMap`, and JSR-295 property binding MUST be migrated onto maintained
+  code (or hand-written equivalents) so both dependencies can be removed, with no user-visible
+  behaviour change.
 - **FR-008**: Each open-source library MUST resolve to exactly one pinned version on the build path
   (no duplicate or conflicting versions of the same library), consistent with the project's
   dependency-currency and supply-chain principles.
 - **FR-009**: A transitive dependency conflict introduced by an upgrade (e.g. competing
   ASM/cglib/Guava/SLF4J versions) MUST be surfaced by the build and resolved to a single pinned
   version, never silently chosen.
-- **FR-010**: The test framework MUST be upgraded to a currently maintained release, and every
-  existing test MUST remain discovered and executed by the upgraded framework (no test silently
-  dropped by the migration).
+- **FR-010**: The test framework MUST be migrated to **JUnit 5 (Jupiter)** with the **Vintage**
+  engine and `useJUnitPlatform()` build wiring, and every existing test MUST remain discovered and
+  executed (no test silently dropped by the migration).
 - **FR-011**: The full test suite MUST pass on Java 17 after the upgrades, runnable without a live
   messaging broker (Constitution principle III).
 - **FR-012**: The validation pipeline from feature 001 MUST compile and test the upgraded project on
@@ -281,33 +294,31 @@ request as in feature 001.
   commons-cli `1.2` (mapped from snapshot `679881`); XOM `1.2.6`; JUnit `4.4`. The 001 mappings mean
   three libraries (commons-cli, Guava, Guice) are upgraded *from a mapped nearest-release baseline*,
   not from their literal vendored snapshot.
-- **[CLARIFY] Logging strategy**: default chosen is **replace log4j 1.2.x with SLF4J + Logback** (or
-  the `slf4j` API with a maintained backend), routing legacy `org.apache.log4j` call sites either
-  through the **`log4j-1.2-api` bridge of Log4j 2** or a code migration, whichever the maintainer
-  prefers. A lighter-touch alternative is the **reload4j** drop-in (a patched, CVE-fixed
-  `log4j:log4j 1.2.x`-compatible jar) which preserves all existing log4j config/code at minimal
-  effort. The trade-off (modern facade + future-proofing vs. minimal-change drop-in) needs a
-  maintainer decision; the spec is written to accept either.
-- **[CLARIFY] Guice / Java 17 (hard blocker)**: default is to **upgrade Guice to a current 5.x/7.x
-  release** that supports Java 17 (modern Guice ships its own up-to-date ASM and avoids the cglib
-  problems of 2.0). Note Guice 7.x moved from `javax.inject` to `jakarta.inject`; whether to target
-  a `javax.inject`-based line (Guice 5.x) or migrate annotations to `jakarta.inject` (Guice 7.x) is
-  a consequential API decision affecting all `@Inject` sites and is flagged for confirmation.
-- **[CLARIFY] Guava / Glazed Lists major-version API migration**: default is to upgrade **Guava** to
-  a current `33.x`-era release and **Glazed Lists** to its current maintained release (the modern
-  artifact lives at `com.glazedlists`/`glazedlists`, a coordinate change from the vendored
-  `net.java.dev.glazedlists:glazedlists_java15`). Both are large jumps with removed/renamed APIs
-  (e.g. Guava `Objects`/`MoreObjects`, collection factory changes; Glazed Lists package/coordinate
-  changes); the exact targets and the resulting code-migration scope need confirmation.
-- **[CLARIFY] JUnit 4 vs 5**: default is the **low-risk in-place bump to JUnit `4.13.2`** (CVE-fixed,
-  maintained, no test rewrites). Migrating to **JUnit 5 (Jupiter)** is the modern alternative but
-  requires the Vintage engine and/or test rewrites and broader build wiring; deferred unless the
-  maintainer prefers it.
-- **Unmaintained UI libraries (BSAF, beansbinding)**: BSAF (Better Swing Application Framework) and
-  JSR-295 beansbinding are effectively abandoned with no recent releases. The working assumption is
-  to **pin the latest viable release that runs on Java 17**, and only if none works to consider a
-  vendored-patched build or replacement — recorded as an upgrade decision (FR-001/FR-017). Their
-  availability on a public repository is itself **VERIFY-AVAIL** (mirrors 001's note on BSAF).
+- **Logging strategy (decided 2026-06-10)**: replace the unmaintained `log4j:log4j 1.2.15` with the
+  **reload4j** drop-in (`ch.qos.reload4j:reload4j`) — a patched, CVE-fixed, API-identical
+  replacement. Existing `org.apache.log4j` call sites and log4j configuration are unchanged; this is
+  a manifest-only swap that satisfies "no EOL/vulnerable logging dependency" with minimal risk.
+- **Guice / Java 17 (decided 2026-06-10)**: upgrade to **Guice 7.x on `jakarta.inject`** (modern
+  Guice ships its own current ASM, fixing the cglib failure of 2.0 on Java 17). This requires
+  migrating **every** `javax.inject` annotation (`@Inject`, `@Named`, `@Provides`, `Provider`, etc.)
+  across the codebase to `jakarta.inject` — a consequential, codebase-wide annotation migration that
+  this feature must carry.
+- **Guava / Glazed Lists (decided 2026-06-10)**: upgrade **Guava** to a current `33.x`-era release
+  and **Glazed Lists** to its current maintained release (modern coordinate `com.glazedlists`,
+  changed from the vendored `net.java.dev.glazedlists:glazedlists_java15`), absorbing the required
+  call-site migration (e.g. Guava `Objects`/`MoreObjects`, collection-factory changes; Glazed Lists
+  package/coordinate changes). Exact target versions remain (verify) against a public repository.
+- **JUnit (decided 2026-06-10)**: migrate to **JUnit 5 (Jupiter)**, running the existing JUnit 4
+  tests via the **Vintage** engine so they keep passing, and wiring the build with
+  `useJUnitPlatform()`. New tests target Jupiter; existing tests may be migrated incrementally.
+- **BSAF + beansbinding — retire (decided 2026-06-10)**: BSAF (Better Swing Application Framework)
+  and JSR-295 beansbinding are abandoned; this feature **removes both dependencies** and migrates
+  their roles into maintained code. ⚠ This is a substantial refactor, not a version bump: BSAF
+  provides the application's lifecycle (`SingleFrameApplication`/`ApplicationContext`), the `@Action`
+  framework, and `ResourceMap` resource injection; beansbinding provides JSR-295 property binding in
+  dialogs/forms. Retiring them touches the UI/startup layer broadly and carries real behaviour risk
+  (validated by the smoke launch). Because of its size, this sub-scope is a candidate to split into
+  its own feature if it dominates 003 — flagged for the plan.
 - **jgoodies-forms / XOM / commons-cli**: assumed to have straightforward current maintained
   releases (jgoodies Forms `1.9.x`, XOM `1.3.x`, commons-cli `1.x` current) with small or no API
   deltas; targets to be confirmed during planning.
@@ -335,7 +346,5 @@ request as in feature 001.
 - New application features, UI redesign, or any user-facing behaviour change beyond running on
   Java 17 with current libraries and equivalent logging.
 - Byte-exact message republish or message-model changes (owned by feature 002).
-- A full **JUnit 5 migration** unless the maintainer selects it over the default in-place JUnit
-  4.13.x bump (see Assumptions).
 - Comprehensive automated UI/end-to-end test coverage (the smoke launch is the acceptance gate for
   UI-library behaviour; building such a harness is a separate effort).
