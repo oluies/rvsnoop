@@ -1,0 +1,38 @@
+# Gradle version catalog — DRAFT (feature 001-gradle-build-automation).
+#
+# Copyright © 2006-2010 Ian Phillips and Örjan Lundberg. Apache Software License (Version 2.0).
+#
+# ⚠ UNVERIFIED COORDINATES (task T005 pending): the versions below mirror the jars currently
+# vendored in lib/. Items marked MAPPED were vendored as snapshots/unreleased builds with no
+# public coordinate and are pinned to the *nearest release* (clarification 2026-06-09); their
+# exact nearest-release values still need confirmation against Maven Central. Items marked
+# VERIFY-AVAIL may not exist on a public repo and might require a local-file fallback (see
+# research.md R2).
+
+[versions]
+log4j = "1.2.15"
+beansbinding = "1.2.1"
+bsaf = "1.9"                 # VERIFY-AVAIL (org.bsaf:bsaf)
+commons-cli = "1.2"          # MAPPED from snapshot 679881 (nearest release)
+db4o = "8.0.160.14822"       # VERIFY-AVAIL (db4o repo may be gone -> local-file fallback)
+eventbus = "1.4"
+glazedlists = "1.7.0"
+guava = "r08"                # MAPPED from snapshot r144 (nearest release — VERIFY)
+guice = "2.0"                # MAPPED from snapshot r564 (nearest release — VERIFY Java 17!)
+jgoodies-forms = "1.2.0"
+xom = "1.2.6"
+junit = "4.4"
+
+[libraries]
+log4j          = { module = "log4j:log4j", version.ref = "log4j" }
+beansbinding   = { module = "org.jdesktop:beansbinding", version.ref = "beansbinding" }
+bsaf           = { module = "org.bsaf:bsaf", version.ref = "bsaf" }
+commons-cli    = { module = "commons-cli:commons-cli", version.ref = "commons-cli" }
+db4o           = { module = "com.db4o:db4o-full-java5", version.ref = "db4o" }
+eventbus       = { module = "org.bushe:eventbus", version.ref = "eventbus" }
+glazedlists    = { module = "net.java.dev.glazedlists:glazedlists_java15", version.ref = "glazedlists" }
+guava          = { module = "com.google.guava:guava", version.ref = "guava" }
+guice          = { module = "com.google.inject:guice", version.ref = "guice" }
+jgoodies-forms = { module = "com.jgoodies:forms", version.ref = "jgoodies-forms" }
+xom            = { module = "xom:xom", version.ref = "xom" }
+junit          = { module = "junit:junit", version.ref = "junit" }

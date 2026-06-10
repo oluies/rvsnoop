@@ -1,0 +1,19 @@
+# Copyright © 2006-2010 Ian Phillips and Örjan Lundberg. Apache Software License (Version 2.0).
+#
+# DRAFT (feature 001-gradle-build-automation). Update PRs are validated by .github/workflows/ci.yml.
+# NOTE: any dependency kept as a local-file fallback (e.g. db4o, if no public coordinate exists —
+# research.md R2) is invisible to Dependabot's gradle ecosystem and must be tracked manually.
+
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10

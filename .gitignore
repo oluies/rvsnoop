@@ -5,3 +5,10 @@ rvsnoop.gpr
 rvsnoop.gws
 build.properties
 
+# Gradle
+.gradle/
+
+# Claude Code (local/personal)
+.claude/settings.local.json
+.claude/plans/
+

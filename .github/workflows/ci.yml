@@ -1,0 +1,61 @@
+# Copyright © 2006-2010 Ian Phillips and Örjan Lundberg. Apache Software License (Version 2.0).
+#
+# DRAFT (feature 001-gradle-build-automation) — authored but NOT run/verified. See
+# specs/001-gradle-build-automation/. This workflow requires the Gradle wrapper to exist
+# (generate it with `gradle wrapper`) and the secured TIBCO jars to be provided (see below).
+#
+# Merge gate (FR-008): branch protection is a repository admin setting, not expressible here.
+# To enforce the green-only policy, a maintainer must enable a required status check on the
+# default branch pointing at the "build" job below. See README / CONTRIBUTING (task T020).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Provide the proprietary TIBCO jars from secured storage (FR-015). They MUST NOT be
+      # committed nor printed. Example using base64-encoded repository secrets written to files;
+      # replace with your chosen secured-delivery mechanism. Fails clearly if the secrets are
+      # absent so coverage is never silently reduced.
+      - name: Provision TIBCO libraries (secured)
+        env:
+          TIBRVJ_JAR_B64: ${{ secrets.TIBRVJ_JAR_B64 }}
+          TIBCORT_JAR_B64: ${{ secrets.TIBCORT_JAR_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TIBRVJ_JAR_B64:-}" ] || [ -z "${TIBCORT_JAR_B64:-}" ]; then
+            echo "::error::Secured TIBCO jars are not available; cannot build the full project." >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/tibco"
+          # decode quietly; never echo the contents
+          printf '%s' "$TIBRVJ_JAR_B64"  | base64 --decode > "$RUNNER_TEMP/tibco/tibrvj.jar"
+          printf '%s' "$TIBCORT_JAR_B64" | base64 --decode > "$RUNNER_TEMP/tibco/TIBCOrt.jar"
+          echo "TIBRV_JAR=$RUNNER_TEMP/tibco/tibrvj.jar" >> "$GITHUB_ENV"
+          echo "TIBSDK_JAR=$RUNNER_TEMP/tibco/TIBCOrt.jar" >> "$GITHUB_ENV"
+
+      - name: Build (compile + test + analysis)
+        run: ./gradlew --no-daemon build -PtibrvJar="$TIBRV_JAR" -PtibsdkJar="$TIBSDK_JAR"
+
+      - name: Publish test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/reports/tests/**
+          if-no-files-found: ignore
